@@ -1,16 +1,22 @@
 import os 
 from langchain_chroma import Chroma
-from langchain_mistralai import MistralAIEmbeddings
+from langchain_google_genai import GoogleGenerativeAIEmbeddings
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_core.documents import Document
+import hashlib
 model="mistral-embed"
 # directory where we save everything
 CHROMA_DIR="vector_db"
 # where we will save all the transcripts
 COLLECTION_NAME="meeting_transcript"
 # creating the vector store
+# ADDED: same transcript gives the same name, different transcript a different one
+def collection_for(transcript: str) -> str:
+    return "meeting_" + hashlib.md5(transcript.encode()).hexdigest()[:16]
+
 def embedding_model():
-    return MistralAIEmbeddings(model=model)
+   return GoogleGenerativeAIEmbeddings(model="models/gemini-embedding-001")
+
 def build_vector_store(transcript:str)->Chroma:
     print("Building Vector Store")
     splitter=RecursiveCharacterTextSplitter(
@@ -25,7 +31,7 @@ def build_vector_store(transcript:str)->Chroma:
     vector_store=Chroma.from_documents(
         documents=docs,
         embedding=embeddings,
-        collection_name=COLLECTION_NAME,
+        collection_name=collection_for(transcript),
         persist_directory=CHROMA_DIR,
     )
     return vector_store
