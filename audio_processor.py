@@ -59,6 +59,67 @@
 
 # .set_channels(1) → converts the audio to mono (1 channel), regardless of whether it was originally stereo (2 channels) or something else. If it was stereo, this merges both channels into one.
 # .set_frame_rate(16000) → resamples the audio so it has a sample rate of 16,000 Hz (16kHz), meaning 16,000 audio samples per second, regardless of what the original rate was (commonly 44100 Hz or 48000 Hz for normal audio) for scaling it acc to whisper scale.
+#What each part does
+
+# 1. The function signature
+
+# python
+# def download_youtube_audio(url:str)->str:
+
+# It takes a YouTube URL (a string) as input, and promises to return a string (the path to the downloaded file) when it's done.
+
+# 2. Building the output path template
+
+# python
+# output_path = os.path.join(DOWNLOAD_DIR, "%(title)s.%(ext)s")
+
+# This creates a "template" for where the file should be saved. DOWNLOAD_DIR is your download folder, and %(title)s.%(ext)s are placeholders that yt_dlp (the YouTube downloader library) will fill in later — %(title)s becomes the video's title, and %(ext)s becomes whatever file extension it ends up downloading (like .webm or .m4a).
+
+# So if a video is called "Cool Song" and downloads as webm, the file initially becomes Cool Song.webm.
+
+# 3. Setting the download options
+
+# python
+# ydl_opts = {
+#     "format": "bestaudio/best",
+#     "outtmpl": output_path,
+#     "postprocessors": [...],
+#     "quiet": True,
+# }
+
+# This is a settings dictionary telling yt_dlp how to behave:
+
+# "format": "bestaudio/best" → grab the best available audio-only stream (falls back to best overall if no audio-only option exists).
+# "outtmpl": output_path → use the naming template from step 2.
+# "postprocessors" → after downloading, run FFmpeg to convert the audio into .wav format at 192 kbps quality.
+# "quiet": True → don't print a bunch of progress logs to the console.
+
+# 4. Actually downloading
+
+# python
+# with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+#     info = ydl.extract_info(url, download=True)
+
+# This creates a downloader object using those settings, then tells it to fetch info about the video and download it (download=True). info ends up holding metadata about the video (title, duration, format used, etc).
+
+# 5. Figuring out the final filename
+
+# python
+# filename = ydl.prepare_filename(info)
+# base, _ = os.path.splitext(filename)
+# filename = base + ".wav"
+
+# This just swaps whatever the extension is for .wav, instead of guessing between two specific ones — safer regardless of what format YouTube happens to serve.
+
+# 6. Returning the path
+
+# python
+# return filename
+
+# Finally, it hands back the full path to the .wav file so the caller can use it (e.g., pass it to a transcription tool).
+
+# .set_channels(1) → converts the audio to mono (1 channel), regardless of whether it was originally stereo (2 channels) or something else. If it was stereo, this merges both channels into one.
+# .set_frame_rate(16000) → resamples the audio so it has a sample rate of 16,000 Hz (16kHz), meaning 16,000 audio samples per second, regardless of what the original rate was (commonly 44100 Hz or 48000 Hz for normal audio) for scaling it acc to whisper scale.
 
 
 import yt_dlp
@@ -250,6 +311,11 @@ def process_input(source: str) -> list:
     print("Chunking audio...")
     # 8-minute chunks: 8 min @ 16kHz mono WAV ≈ 15MB, safely under Groq's 25MB limit.
     # 12-min chunks could exceed 25MB for high-quality recordings.
-    chunks = chunk_audio(wav_path, chunk_minutes=8)
+    # UPDATED: chunks are actually 64 kbps mono MP3 (~0.48 MB/min), so 30 min ≈ 14.4 MB,
+    # still well under 25 MB. Fewer, larger chunks = far fewer Groq requests
+    # (a 2-hour recording now needs 4 requests instead of 15), which protects the
+    # free-tier requests-per-day (RPD) limit. Override with CHUNK_MINUTES in .env.
+    chunks = chunk_audio(wav_path, chunk_minutes=int(os.getenv("CHUNK_MINUTES", "30")))
     print(f"Audio ready — {len(chunks)} chunk(s) created.")
     return chunks
+
