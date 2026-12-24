@@ -4,7 +4,7 @@ from langchain_google_genai import GoogleGenerativeAIEmbeddings
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_core.documents import Document
 import hashlib
-model="mistral-embed"
+model="models/gemini-embedding-001"
 # directory where we save everything
 CHROMA_DIR="vector_db"
 # where we will save all the transcripts
