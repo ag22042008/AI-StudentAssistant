@@ -20,8 +20,8 @@ def embedding_model():
 def build_vector_store(transcript:str)->Chroma:
     print("Building Vector Store")
     splitter=RecursiveCharacterTextSplitter(
-        chunk_size=500,
-        chunk_overlap=50
+        chunk_size=1500,
+        chunk_overlap=200
     )
     chunks=splitter.split_text(transcript)
     docs=[
